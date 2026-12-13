@@ -186,6 +186,19 @@
           <div class="result-side">
             <div class="card">
               <h3 class="card-title">Conversion settings</h3>
+              <dialog id="workout-time-dialog" x-ref="workoutTimeDialog" aria-labelledby="workout-time-title">
+                <article>
+                  <header>
+                    <strong id="workout-time-title">Workout date and time</strong>
+                  </header>
+                  <form @submit.prevent="setWorkoutTime($refs.workoutTime.value)">
+                    <label for="workout-time" x-text="'Time zone: ' + workoutTimeZone"></label>
+                    <input id="workout-time" type="datetime-local" step="1" x-ref="workoutTime" required autofocus>
+                    <button type="submit" class="outline">Apply</button>
+                    <button type="button" class="secondary outline" @click="$refs.workoutTimeDialog.close()">Cancel</button>
+                  </form>
+                </article>
+              </dialog>
               <label class="check-row compact">
                 <input type="checkbox" x-model="interpolate" @change="onFormChange()">
                 <span><strong>Repair timing</strong></span>
@@ -205,6 +218,17 @@
                   <option>kg</option>
                   <option>lbs</option>
                 </select>
+              </div>
+              <p class="card-sub workout-time-label">Start time</p>
+              <div class="workout-time-option">
+                <button type="button" class="outline" aria-label="Set start time" aria-haspopup="dialog"
+                  aria-controls="workout-time-dialog" @click="openWorkoutTime()">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <rect x="3" y="5" width="18" height="16" rx="2"/>
+                    <path d="M7 3v4m10-4v4M3 10h18"/>
+                  </svg>
+                </button>
+                <strong x-text="workoutTimeLabel"></strong>
               </div>
             </div>
 
@@ -322,6 +346,10 @@
         previewVisible: false,
         chartVisible: false,
         previewView: 'speed',
+        workoutTime: '',
+        workoutTimeLabel: '',
+        workoutTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        workoutDateHint: '',
         previewStats: {
           duration: '', distance: '', avgPower: '', maxPower: '',
           avgHr: '', maxHr: '', avgCadence: '', avgSpeed: '',
@@ -390,19 +418,38 @@
           this.runConversion();
         },
 
+        openWorkoutTime() {
+          const defaultTime = this.workoutDateHint ? new Date(`${this.workoutDateHint}Z`) : new Date();
+          const localTime = new Date(defaultTime.getTime() - defaultTime.getTimezoneOffset() * 60_000);
+          this.$refs.workoutTime.value = this.workoutTime || localTime.toISOString().slice(0, 19);
+          this.$refs.workoutTimeDialog.showModal();
+        },
+
+        setWorkoutTime(value) {
+          this.workoutTime = value;
+          this.$refs.workoutTimeDialog.close();
+          this.runConversion();
+        },
+
         runConversion() {
           if (!this.wasmReady || !fileBytes) return;
           let mass = parseFloat(this.mass) || 0;
           if (this.massUnits === 'lbs') mass *= KG_PER_LB;
           try {
-            // File metadata can contain a console default date, not the workout date.
-            const result = convert(fileBytes, null, this.interpolate, this.physics, mass, 0, this.physics && this.removeElevation);
+            const startTime = this.workoutTime ? new Date(this.workoutTime).toISOString().slice(0, 19) : null;
+            const result = convert(fileBytes, startTime, this.interpolate, this.physics, mass, 0, this.physics && this.removeElevation);
             if (result.sample_count === 0) {
               this.showError('No data was parsed from this file.', result.debug || '');
               return;
             }
             lastTcx = result.tcx;
             lastFit = result.fit;
+            this.workoutDateHint = result.date_hint || '';
+            const effectiveTime = startTime || this.workoutDateHint;
+            const displayTime = effectiveTime ? new Date(`${effectiveTime}Z`) : new Date();
+            this.workoutTimeLabel = displayTime.toLocaleString(undefined, {
+              weekday: 'short', hour: 'numeric', minute: '2-digit',
+            });
             this.equipment = result.equipment || 'Unknown';
             if (!this._eventSent) {
               this._eventSent = true;
@@ -504,6 +551,9 @@
         },
 
         reset() {
+          this.workoutTime = '';
+          this.workoutTimeLabel = '';
+          this.workoutDateHint = '';
           fileBytes = null;
           lastTcx = '';
           lastFit = null;

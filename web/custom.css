@@ -160,6 +160,10 @@ small { font-size: 80%; }
 .result-grid { display: grid; grid-template-columns: 1.6fr 1fr; gap: 1rem; }
 @media (max-width: 768px) { .result-grid { grid-template-columns: 1fr; } }
 .result-side { display: flex; flex-direction: column; gap: 1rem; }
+/* Match the checkbox row gap plus Pico's checkbox end margin. */
+.workout-time-option { display: flex; align-items: center; gap: calc(0.6rem + 0.5em); }
+.workout-time-label { margin: 0.75rem 0 0.35rem; }
+.workout-time-option button { display: inline-flex; width: auto; margin: 0; padding: 0.4rem; }
 .chart-card { padding: 1.25rem 1rem 0.85rem; }
 .chart-card .chart-container { height: 393px; margin: 0.5rem 0 0.35rem; }
 .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem 0.5rem; }
